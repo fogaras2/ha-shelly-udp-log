@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelly log</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2128;--mut:#6a737d;--line:#e3e6ea;--acc:#03a9f4;--ok:#2e9d4f;--warn:#d98a00;--bad:#d1453b;--log:#0f1419;--logfg:#d6dde5}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--fg:#e4e8ec;--mut:#8b949e;--line:#2a3038;--log:#0b0e12;--logfg:#cfd6dd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{font-size:17px;margin:0 8px 0 0}
+.stat{color:var(--mut);font-size:13px}.stat b{color:var(--fg);font-weight:600}
+.warn{color:var(--warn)}
+main{display:grid;grid-template-columns:330px 1fr;gap:12px;padding:12px;height:calc(100vh - 56px)}
+@media (max-width:820px){main{grid-template-columns:1fr;height:auto}#devs{max-height:40vh}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.card>.hd{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select,button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 9px}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#q{flex:1;min-width:120px}
+#devs{overflow:auto;flex:1}
+.dev{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:10px 1fr auto;gap:2px 9px;align-items:center}
+.dev:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.dev.sel{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+.dot.ok{background:var(--ok)}.dot.idle{background:var(--warn)}.dot.off{background:var(--bad)}
+.nm{font-weight:600;word-break:break-all}.sub{grid-column:2/4;color:var(--mut);font-size:12px}
+.sz{color:var(--mut);font-size:12px;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.ren{border:0;background:none;padding:0 2px;color:var(--mut);font-size:14px;line-height:1;opacity:.55}
+.ren:hover{opacity:1;color:var(--acc)}
+.nm input{width:100%;padding:2px 6px;font-weight:600}
+#files{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+#files a{font-size:12px;color:var(--acc);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+#files a.cur{border-color:var(--acc)}
+pre{margin:0;flex:1;overflow:auto;background:var(--log);color:var(--logfg);padding:10px 12px;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.e{color:#ff7b72}.w{color:#e3b341}
+.empty{padding:24px;color:var(--mut);text-align:center}
+label{display:flex;gap:5px;align-items:center;color:var(--mut);font-size:13px}
+nav{display:flex;gap:4px;margin-right:10px}
+nav button{border:0;background:none;padding:6px 12px;border-radius:7px;color:var(--mut);font-weight:600}
+nav button.on{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.hidden{display:none!important}
+#viewShelly{padding:12px;display:flex;flex-direction:column;gap:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.info{color:var(--mut);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}.info b{color:var(--fg);font-weight:600}
+.tbl{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mut);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--card)}
+td .id{color:var(--mut);font-size:12px}
+td a{color:var(--acc);text-decoration:none}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap}
+.b-here{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.b-elsewhere{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.b-off{background:color-mix(in srgb,var(--mut) 18%,transparent);color:var(--mut)}
+.b-error,.b-offline{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.b-unsupported{background:transparent;color:var(--mut);border:1px dashed var(--line)}
+.act{display:flex;gap:6px;flex-wrap:wrap}
+.act button{padding:3px 9px;font-size:12px}
+button:disabled{opacity:.45;cursor:default}
+.prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;width:140px}
+.prog i{display:block;height:100%;background:var(--acc);width:0}
+.note{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Shelly log</h1>
+  <nav><button id="tLogs" class="on">Logok</button><button id="tShelly">Eszközök</button></nav>
+  <span class="stat">Eszközök: <b id="sDev">–</b></span>
+  <span class="stat">Tárhely: <b id="sSize">–</b></span>
+  <span class="stat">Megőrzés: <b id="sRet">–</b></span>
+  <span class="stat">UDP port: <b id="sPort">–</b></span>
+  <span class="stat warn" id="sWarn"></span>
+</header>
+<main id="viewLogs">
+  <section class="card">
+    <div class="hd"><input id="df" placeholder="Eszköz keresése…" style="flex:1"></div>
+    <div id="devs"><div class="empty">Betöltés…</div></div>
+  </section>
+  <section class="card">
+    <div class="hd">
+      <b id="cur">Válassz eszközt</b>
+      <input id="q" placeholder="Szűrés a sorokra (pl. error)">
+      <select id="n"><option>200</option><option selected>500</option><option>2000</option><option>5000</option></select>
+      <label><input type="checkbox" id="follow" checked>Élő</label>
+      <button class="pri" id="zip" disabled>Összes letöltése (zip)</button>
+    </div>
+    <div id="files"></div>
+    <pre id="out"><span class="empty">Bal oldalt válassz egy eszközt.</span></pre>
+  </section>
+</main>
+<div id="viewShelly" class="hidden">
+  <section class="card">
+    <div class="hd">
+      <div class="bar">
+        <button class="pri" id="scan">Keresés a hálózaton</button>
+        <div class="prog hidden" id="prog"><i></i></div>
+        <button id="allOn" disabled>Kijelöltek: log ide</button>
+        <button id="allOff" disabled>Kijelöltek: log ki</button>
+      </div>
+      <div class="info" style="margin-left:auto">
+        <span>Cél: <b id="iTarget">–</b></span>
+        <span>Hálózat: <b id="iNet">–</b></span>
+        <span>Utolsó keresés: <b id="iLast">–</b></span>
+        <span>Őrző: <b id="iGuard">–</b></span>
+      </div>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th><input type="checkbox" id="chkAll"></th><th>Név</th><th>Típus</th><th>IP</th><th>UDP log</th><th></th></tr></thead>
+        <tbody id="sh"><tr><td colspan="6" class="empty">Betöltés…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="note">Az „Őrző” a panelről bekapcsolt eszközöket időnként ellenőrzi, és ha elveszítik a beállítást (pl. gyári visszaállítás után), visszaállítja. Jelszavas eszközökhöz a jelszót az app beállításainál add meg (felhasználó: admin).</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let devs=[],sel=null,selFile=null,timer=null;
+const fmtB=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' kB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
+const ago=s=>{if(!s)return'még nem jött adat';s=Math.max(0,Math.round(s));return s<60?s+' mp-e':s<3600?Math.round(s/60)+' perce':s<86400?Math.round(s/3600)+' órája':Math.round(s/86400)+' napja'};
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dn=d=>d.alias||d.auto_name||d.name;
+async function post(u,body){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
+async function j(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);return r.json()}
+
+async function loadDevs(){
+  try{
+    const d=await j('api/devices');devs=d.devices;
+    $('sDev').textContent=devs.length;
+    $('sSize').textContent=fmtB(d.total_bytes)+' / '+fmtB(d.cap_bytes);
+    $('sRet').textContent=d.retention_days+' nap';
+    $('sPort').textContent=d.udp_port;
+    $('sWarn').textContent=d.warning||'';
+    renderDevs(d.now);
+    if(sel)renderFiles();
+  }catch(e){$('devs').innerHTML='<div class="empty">Hiba: '+esc(e.message)+'</div>'}
+}
+function renderDevs(now){
+  const f=$('df').value.toLowerCase();
+  if(editing)return; // szerkesztés közben ne rajzolja újra
+  const list=devs.filter(d=>!f||d.name.toLowerCase().includes(f)||d.ip.includes(f)||dn(d).toLowerCase().includes(f))
+    .sort((x,y)=>dn(x).localeCompare(dn(y),'hu'));
+  if(!list.length){$('devs').innerHTML='<div class="empty">'+(devs.length?'Nincs találat.':'Még nem érkezett log. Állítsd be a Shellyn a UDP célt.')+'</div>';return}
+  $('devs').innerHTML=list.map(d=>{
+    const a=now-d.last,cls=!d.last?'':a<120?'ok':a<3600?'idle':'off';
+    return `<div class="dev${d.name===sel?' sel':''}" data-n="${esc(d.name)}"><span class="dot ${cls}"></span><span class="nm">${esc(dn(d))}</span><span class="sz">${fmtB(d.size)}<button class="ren" title="Átnevezés">✎</button></span><span class="sub">${dn(d)!==d.name?esc(d.name)+'<br>':''}${d.ip?esc(d.ip)+' · ':''}${ago(a)}${d.lines_today?' · ma '+d.lines_today+' sor':''}</span></div>`}).join('');
+  document.querySelectorAll('.dev').forEach(el=>{
+    el.onclick=()=>pick(el.dataset.n);
+    el.querySelector('.ren').onclick=e=>{e.stopPropagation();rename(el)};
+  });
+}
+let editing=false;
+function rename(el){
+  const n=el.dataset.n,d=devs.find(x=>x.name===n),nm=el.querySelector('.nm');
+  editing=true;
+  nm.innerHTML=`<input value="${esc(d.alias||'')}" placeholder="${esc(d.auto_name||n)}" maxlength="60">`;
+  const inp=nm.querySelector('input');inp.focus();inp.select();
+  inp.onclick=e=>e.stopPropagation();
+  let done=false;
+  const finish=async save=>{
+    if(done)return;done=true;editing=false;
+    if(save&&inp.value.trim()!==(d.alias||'')){
+      try{
+        const r=await fetch('api/alias',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:n,name:inp.value})});
+        if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);
+        d.alias=(await r.json()).alias;
+        if(sel===n)$('cur').textContent=dn(d);
+      }catch(e){alert('Mentés sikertelen: '+e.message)}
+    }
+    renderDevs(Date.now()/1000);
+  };
+  inp.onkeydown=e=>{if(e.key==='Enter')finish(true);else if(e.key==='Escape')finish(false)};
+  inp.onblur=()=>finish(true);
+}
+function renderFiles(){
+  const d=devs.find(x=>x.name===sel);if(!d){$('files').innerHTML='';return}
+  $('files').innerHTML=d.files.map(f=>`<span><a href="#" data-f="${f.name}" class="${(selFile||d.files[0]?.name)===f.name?'cur':''}" title="Megtekintés">${f.name.replace(/\.log(\.gz)?$/,'')}${f.name.endsWith('.gz')?' (gz)':''} · ${fmtB(f.size)}</a> <a href="download?dev=${encodeURIComponent(sel)}&file=${encodeURIComponent(f.name)}" title="Letöltés">⬇</a></span>`).join('');
+  document.querySelectorAll('#files a[data-f]').forEach(a=>a.onclick=e=>{e.preventDefault();selFile=a.dataset.f===d.files[0]?.name?null:a.dataset.f;$('follow').checked=!selFile;renderFiles();loadTail(true)});
+}
+function pick(n){sel=n;selFile=null;const d=devs.find(x=>x.name===n);$('cur').textContent=d?dn(d):n;$('cur').title=n;$('zip').disabled=false;$('follow').checked=true;renderDevs(Date.now()/1000);renderFiles();loadTail(true)}
+async function loadTail(jump){
+  if(!sel)return;
+  const out=$('out'),atBottom=out.scrollTop+out.clientHeight>=out.scrollHeight-30;
+  try{
+    let u=`api/tail?dev=${encodeURIComponent(sel)}&n=${$('n').value}&q=${encodeURIComponent($('q').value)}`;
+    if(selFile)u+='&file='+encodeURIComponent(selFile);
+    const d=await j(u);
+    out.innerHTML=d.lines.length?d.lines.map(l=>{const e=esc(l);return /error|fail|crash|panic|exception/i.test(l)?`<span class="e">${e}</span>`:/warn/i.test(l)?`<span class="w">${e}</span>`:e}).join('\n'):'<span class="empty">Nincs megjeleníthető sor.</span>';
+    if(jump||atBottom)out.scrollTop=out.scrollHeight;
+  }catch(e){out.textContent='Hiba: '+e.message}
+}
+$('zip').onclick=()=>{if(sel)location.href='download_all?dev='+encodeURIComponent(sel)};
+$('df').oninput=()=>renderDevs(Date.now()/1000);
+let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>loadTail(true),300)};
+$('n').onchange=()=>loadTail(true);
+loadDevs();setInterval(loadDevs,5000);
+setInterval(()=>{if($('follow').checked&&!selFile&&view==='logs')loadTail(false)},2000);
+
+/* ---------------- Eszközök fül ---------------- */
+let view='logs',sh=null,shTimer=null,checked=new Set(),busy=false;
+const ST={here:'ide küld',elsewhere:'máshova küld',off:'kikapcsolva',error:'hiba',offline:'nem elérhető',unsupported:'Gen1 – nem támogatott'};
+function show(v){
+  view=v;$('tLogs').classList.toggle('on',v==='logs');$('tShelly').classList.toggle('on',v==='shelly');
+  $('viewLogs').classList.toggle('hidden',v!=='logs');$('viewShelly').classList.toggle('hidden',v!=='shelly');
+  clearInterval(shTimer);if(v==='shelly'){loadSh();shTimer=setInterval(loadSh,3000)}
+  try{localStorage.setItem('view',v)}catch(e){}
+}
+$('tLogs').onclick=()=>show('logs');$('tShelly').onclick=()=>show('shelly');
+async function loadSh(){
+  try{sh=await j('api/shelly');renderSh()}catch(e){$('sh').innerHTML=`<tr><td colspan="6" class="empty">Hiba: ${esc(e.message)}</td></tr>`}
+}
+const usable=d=>d.gen>=2&&d.status!=='offline';
+function renderSh(){
+  if(!sh)return;
+  $('iTarget').textContent=sh.target||'ismeretlen';
+  $('iNet').textContent=sh.subnets.join(', ');
+  $('iLast').textContent=sh.scanning?'folyamatban…':sh.last_scan?ago(Date.now()/1000-sh.last_scan):'még nem volt';
+  $('iGuard').textContent=sh.guard?`be (${sh.guard_minutes} percenként)`:'ki';
+  $('scan').disabled=sh.scanning;$('prog').classList.toggle('hidden',!sh.scanning);
+  if(sh.scanning&&sh.progress[1])$('prog').firstChild.style.width=(100*sh.progress[0]/sh.progress[1])+'%';
+  const ids=new Set(sh.devices.map(d=>d.id));[...checked].forEach(i=>{if(!ids.has(i))checked.delete(i)});
+  $('allOn').disabled=$('allOff').disabled=busy||!checked.size;
+  $('allOn').textContent=`Kijelöltek (${checked.size}): log ide`;$('allOff').textContent=`Kijelöltek (${checked.size}): log ki`;
+  const sel_=sh.devices.filter(usable);$('chkAll').checked=sel_.length>0&&sel_.every(d=>checked.has(d.id));
+  if(!sh.devices.length){$('sh').innerHTML=`<tr><td colspan="6" class="empty">${sh.scanning?'Keresés folyamatban…':'Nincs találat. Indíts keresést.'}${sh.last_error?'<br>'+esc(sh.last_error):''}</td></tr>`;return}
+  const logNames=Object.fromEntries(devs.map(x=>[x.name,x]));
+  $('sh').innerHTML=sh.devices.map(d=>{
+    const ld=logNames[d.id],name=(ld&&ld.alias)||d.name||d.id;
+    const det=d.status==='elsewhere'?`<div class="id">${esc(d.udp_addr)}</div>`:d.status==='error'?`<div class="id">${esc(d.error)}</div>`:'';
+    const can=usable(d)&&!busy;
+    return `<tr>
+      <td>${usable(d)?`<input type="checkbox" data-c="${esc(d.id)}" ${checked.has(d.id)?'checked':''}>`:''}</td>
+      <td><b>${esc(name)}</b><div class="id">${esc(d.id)}</div></td>
+      <td>${esc(d.model)}<div class="id">Gen${d.gen}${d.fw?' · '+esc(d.fw):''}${d.auth?' · 🔒':''}</div></td>
+      <td><a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">${esc(d.ip)}</a></td>
+      <td><span class="badge b-${d.status}">${ST[d.status]||d.status}</span>${d.managed&&d.status==='here'?' <span class="id" title="Az őrző figyeli">🛡</span>':''}${det}${d.restart_required?'<div class="id" style="color:var(--warn)">újraindítás szükséges</div>':''}</td>
+      <td><div class="act">${d.gen>=2?`
+        ${d.status!=='here'?`<button data-on="${esc(d.id)}" ${can?'':'disabled'}>Log ide</button>`:''}
+        ${d.status==='here'||d.status==='elsewhere'?`<button data-off="${esc(d.id)}" ${can?'':'disabled'}>Kikapcsol</button>`:''}
+        ${d.restart_required?`<button data-rb="${esc(d.id)}" ${can?'':'disabled'}>Újraindítás</button>`:''}`:''}
+      </div></td></tr>`}).join('');
+  document.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{c.checked?checked.add(c.dataset.c):checked.delete(c.dataset.c);renderSh()});
+  document.querySelectorAll('[data-on]').forEach(b=>b.onclick=()=>setUdp([b.dataset.on],true));
+  document.querySelectorAll('[data-off]').forEach(b=>b.onclick=()=>setUdp([b.dataset.off],false));
+  document.querySelectorAll('[data-rb]').forEach(b=>b.onclick=()=>reboot(b.dataset.rb));
+}
+async function setUdp(ids,enable){
+  if(ids.length>1&&!confirm(`${ids.length} eszközön: UDP log ${enable?'ide ('+sh.target+')':'kikapcsolása'}. Mehet?`))return;
+  busy=true;renderSh();
+  try{
+    const r=await post('api/shelly/udp',{ids,enable});
+    const bad=Object.entries(r.results).filter(([,v])=>v!=='ok');
+    if(bad.length)alert('Nem sikerült:\n'+bad.map(([k,v])=>k+': '+v).join('\n'));
+    if(enable)ids.forEach(i=>checked.delete(i));
+  }catch(e){alert('Hiba: '+e.message)}
+  busy=false;await loadSh();
+}
+async function reboot(id){
+  if(!confirm(id+' újraindítása?'))return;
+  try{await post('api/shelly/reboot',{id})}catch(e){alert('Hiba: '+e.message)}
+  loadSh();
+}
+$('scan').onclick=async()=>{try{await post('api/shelly/scan');setTimeout(loadSh,300)}catch(e){alert('Hiba: '+e.message)}};
+$('chkAll').onchange=()=>{const all=sh?sh.devices.filter(usable):[];if($('chkAll').checked)all.forEach(d=>checked.add(d.id));else checked.clear();renderSh()};
+$('allOn').onclick=()=>setUdp([...checked],true);
+$('allOff').onclick=()=>setUdp([...checked],false);
+try{if(localStorage.getItem('view')==='shelly')show('shelly')}catch(e){}
+</script>
+</body>
+</html>

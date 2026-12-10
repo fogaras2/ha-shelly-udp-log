@@ -1,0 +1,25 @@
+configuration:
+  udp_port:
+    name: UDP port
+    description: Port the collector listens on for Shelly debug logs.
+  retention_days:
+    name: Retention (days)
+    description: Keep today plus this many previous days; older files are deleted.
+  max_total_gb:
+    name: Size cap (GB)
+    description: When the logs exceed this size, the oldest files are deleted first.
+  shelly_password:
+    name: Shelly password
+    description: Password of protected Shelly devices (user admin). Leave empty if not used.
+  guard:
+    name: Guard mode
+    description: Periodically re-apply the UDP target on devices enabled from the panel.
+  guard_minutes:
+    name: Guard interval (minutes)
+    description: How often the guard checks the devices.
+  scan_subnets:
+    name: Networks to scan
+    description: "Comma separated, e.g. 192.168.1.0/24, 10.0.0.0/24. Empty: the host's own network (max /22)."
+  target_host:
+    name: Target IP
+    description: "IP address the Shellys should send their log to. Empty: the host's own IP."

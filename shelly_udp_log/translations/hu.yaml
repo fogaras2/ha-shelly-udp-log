@@ -1,0 +1,25 @@
+configuration:
+  udp_port:
+    name: UDP port
+    description: Ezen a porton fogadja a Shellyk debug logját.
+  retention_days:
+    name: Megőrzés (nap)
+    description: A mai napon felül ennyi előző napot őriz meg, a régebbi fájlok törlődnek.
+  max_total_gb:
+    name: Méretplafon (GB)
+    description: Ha a logok túllépik ezt a méretet, a legrégebbi fájlok törlődnek először.
+  shelly_password:
+    name: Shelly jelszó
+    description: A jelszavas Shellyk jelszava (felhasználó admin). Ha nincs, hagyd üresen.
+  guard:
+    name: Őrző mód
+    description: A panelről bekapcsolt eszközökön időnként visszaállítja a UDP célt, ha elveszett.
+  guard_minutes:
+    name: Őrző gyakorisága (perc)
+    description: Ilyen gyakran ellenőrzi az eszközöket.
+  scan_subnets:
+    name: Keresendő hálózatok
+    description: "Vesszővel elválasztva, pl. 192.168.1.0/24, 10.0.0.0/24. Üresen: a HA saját hálózata (max /22)."
+  target_host:
+    name: Cél IP
+    description: "Erre az IP-re küldjék a Shellyk a logot. Üresen: a HA saját IP-je."
