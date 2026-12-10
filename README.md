@@ -58,7 +58,7 @@ You can also set it manually on a device: *Settings → Debug → UDP logs → D
 - **Network load is negligible:** a chatty device sends about 1 kbit/s, so even 100 devices stay around 100 kbit/s.
 - UDP is fire-and-forget: on a weak Wi-Fi link a few lines can be lost.
 - **Gen1 devices are not supported** – they have no UDP debug log.
-- The web interface is in Hungarian for now.
+- The web interface follows your Home Assistant language: **Hungarian** for Hungarian, **English** for every other language.
 
 ## Command-line alternative
 

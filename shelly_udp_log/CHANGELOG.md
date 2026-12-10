@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- Web interface in English and Hungarian, following the Home Assistant user's language
+- Add-on log messages in English
+- Icon and logo
+
 ## 1.1.0
 - Device discovery on the local network (Gen2+), UDP target status per device
 - Enable / disable UDP logging per device or for all selected devices, password support (digest auth)

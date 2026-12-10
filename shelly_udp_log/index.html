@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -68,92 +68,142 @@ button:disabled{opacity:.45;cursor:default}
 <body>
 <header>
   <h1>Shelly log</h1>
-  <nav><button id="tLogs" class="on">Logok</button><button id="tShelly">Eszközök</button></nav>
-  <span class="stat">Eszközök: <b id="sDev">–</b></span>
-  <span class="stat">Tárhely: <b id="sSize">–</b></span>
-  <span class="stat">Megőrzés: <b id="sRet">–</b></span>
+  <nav><button id="tLogs" class="on" data-t="tabLogs"></button><button id="tShelly" data-t="tabDevices"></button></nav>
+  <span class="stat"><span data-t="stDevices"></span>: <b id="sDev">–</b></span>
+  <span class="stat"><span data-t="stStorage"></span>: <b id="sSize">–</b></span>
+  <span class="stat"><span data-t="stRetention"></span>: <b id="sRet">–</b></span>
   <span class="stat">UDP port: <b id="sPort">–</b></span>
   <span class="stat warn" id="sWarn"></span>
 </header>
 <main id="viewLogs">
   <section class="card">
-    <div class="hd"><input id="df" placeholder="Eszköz keresése…" style="flex:1"></div>
-    <div id="devs"><div class="empty">Betöltés…</div></div>
+    <div class="hd"><input id="df" data-tp="phSearchDev" style="flex:1"></div>
+    <div id="devs"><div class="empty" data-t="loading"></div></div>
   </section>
   <section class="card">
     <div class="hd">
-      <b id="cur">Válassz eszközt</b>
-      <input id="q" placeholder="Szűrés a sorokra (pl. error)">
+      <b id="cur" data-t="pickDevice"></b>
+      <input id="q" data-tp="phFilter">
       <select id="n"><option>200</option><option selected>500</option><option>2000</option><option>5000</option></select>
-      <label><input type="checkbox" id="follow" checked>Élő</label>
-      <button class="pri" id="zip" disabled>Összes letöltése (zip)</button>
+      <label><input type="checkbox" id="follow" checked><span data-t="live"></span></label>
+      <button class="pri" id="zip" disabled data-t="downloadAll"></button>
     </div>
     <div id="files"></div>
-    <pre id="out"><span class="empty">Bal oldalt válassz egy eszközt.</span></pre>
+    <pre id="out"><span class="empty" data-t="pickLeft"></span></pre>
   </section>
 </main>
 <div id="viewShelly" class="hidden">
   <section class="card">
     <div class="hd">
       <div class="bar">
-        <button class="pri" id="scan">Keresés a hálózaton</button>
+        <button class="pri" id="scan" data-t="scan"></button>
         <div class="prog hidden" id="prog"><i></i></div>
-        <button id="allOn" disabled>Kijelöltek: log ide</button>
-        <button id="allOff" disabled>Kijelöltek: log ki</button>
+        <button id="allOn" disabled></button>
+        <button id="allOff" disabled></button>
       </div>
       <div class="info" style="margin-left:auto">
-        <span>Cél: <b id="iTarget">–</b></span>
-        <span>Hálózat: <b id="iNet">–</b></span>
-        <span>Utolsó keresés: <b id="iLast">–</b></span>
-        <span>Őrző: <b id="iGuard">–</b></span>
+        <span><span data-t="target"></span>: <b id="iTarget">–</b></span>
+        <span><span data-t="network"></span>: <b id="iNet">–</b></span>
+        <span><span data-t="lastScan"></span>: <b id="iLast">–</b></span>
+        <span><span data-t="guard"></span>: <b id="iGuard">–</b></span>
       </div>
     </div>
     <div class="tbl">
       <table>
-        <thead><tr><th><input type="checkbox" id="chkAll"></th><th>Név</th><th>Típus</th><th>IP</th><th>UDP log</th><th></th></tr></thead>
-        <tbody id="sh"><tr><td colspan="6" class="empty">Betöltés…</td></tr></tbody>
+        <thead><tr><th><input type="checkbox" id="chkAll"></th><th data-t="thName"></th><th data-t="thType"></th><th>IP</th><th>UDP log</th><th></th></tr></thead>
+        <tbody id="sh"><tr><td colspan="6" class="empty" data-t="loading"></td></tr></tbody>
       </table>
     </div>
   </section>
-  <div class="note">Az „Őrző” a panelről bekapcsolt eszközöket időnként ellenőrzi, és ha elveszítik a beállítást (pl. gyári visszaállítás után), visszaállítja. Jelszavas eszközökhöz a jelszót az app beállításainál add meg (felhasználó: admin).</div>
+  <div class="note" data-t="note"></div>
 </div>
 <script>
+/* ---------------- nyelv / language ---------------- */
+const I18N={
+ en:{tabLogs:'Logs',tabDevices:'Devices',stDevices:'Devices',stStorage:'Storage',stRetention:'Retention',
+  phSearchDev:'Search devices…',loading:'Loading…',pickDevice:'Select a device',phFilter:'Filter lines (e.g. error)',live:'Live',
+  downloadAll:'Download all (zip)',pickLeft:'Select a device on the left.',scan:'Scan network',target:'Target',network:'Network',
+  lastScan:'Last scan',guard:'Guard',thName:'Name',thType:'Type',
+  note:'Guard periodically checks the devices enabled from this panel and re-applies the setting if they lose it (e.g. after a factory reset). For password-protected devices set the password in the add-on configuration (user: admin).',
+  days:n=>n+(n==1?' day':' days'),noData:'no data yet',sec:n=>n+' s ago',min:n=>n+' min ago',hour:n=>n+' h ago',day:n=>n+' d ago',
+  todayLines:n=>'today '+n+' lines',rename:'Rename',saveFailed:'Saving failed: ',noMatch:'No match.',
+  noLogs:'No logs received yet. Enable UDP logging on the Devices tab.',error:'Error: ',noLines:'No lines to show.',
+  view:'View',download:'Download',selOn:n=>`Selected (${n}): log here`,selOff:n=>`Selected (${n}): log off`,
+  inProgress:'in progress…',never:'never',guardOn:n=>`on (every ${n} min)`,guardOff:'off',unknown:'unknown',
+  scanning:'Scanning…',noDevices:'No devices found. Start a scan.',restartReq:'restart required',guardTip:'Watched by the guard',
+  logHere:'Log here',disable:'Disable',restart:'Restart',
+  confirmBulk:(n,en,t)=>`${n} devices: ${en?'send UDP log here ('+t+')':'disable UDP log'}. Continue?`,
+  failed:'Failed:\n',confirmReboot:id=>`Restart ${id}?`,sizeCap:"Today's open files alone exceed the size cap.",
+  st:{here:'sending here',elsewhere:'sending elsewhere',off:'disabled',error:'error',offline:'unreachable',unsupported:'Gen1 – not supported'},
+  err:{}},
+ hu:{tabLogs:'Logok',tabDevices:'Eszközök',stDevices:'Eszközök',stStorage:'Tárhely',stRetention:'Megőrzés',
+  phSearchDev:'Eszköz keresése…',loading:'Betöltés…',pickDevice:'Válassz eszközt',phFilter:'Szűrés a sorokra (pl. error)',live:'Élő',
+  downloadAll:'Összes letöltése (zip)',pickLeft:'Bal oldalt válassz egy eszközt.',scan:'Keresés a hálózaton',target:'Cél',network:'Hálózat',
+  lastScan:'Utolsó keresés',guard:'Őrző',thName:'Név',thType:'Típus',
+  note:'Az „Őrző” a panelről bekapcsolt eszközöket időnként ellenőrzi, és ha elveszítik a beállítást (pl. gyári visszaállítás után), visszaállítja. Jelszavas eszközökhöz a jelszót az app beállításainál add meg (felhasználó: admin).',
+  days:n=>n+' nap',noData:'még nem jött adat',sec:n=>n+' mp-e',min:n=>n+' perce',hour:n=>n+' órája',day:n=>n+' napja',
+  todayLines:n=>'ma '+n+' sor',rename:'Átnevezés',saveFailed:'Mentés sikertelen: ',noMatch:'Nincs találat.',
+  noLogs:'Még nem érkezett log. Kapcsold be a UDP logot az Eszközök fülön.',error:'Hiba: ',noLines:'Nincs megjeleníthető sor.',
+  view:'Megtekintés',download:'Letöltés',selOn:n=>`Kijelöltek (${n}): log ide`,selOff:n=>`Kijelöltek (${n}): log ki`,
+  inProgress:'folyamatban…',never:'még nem volt',guardOn:n=>`be (${n} percenként)`,guardOff:'ki',unknown:'ismeretlen',
+  scanning:'Keresés folyamatban…',noDevices:'Nincs találat. Indíts keresést.',restartReq:'újraindítás szükséges',guardTip:'Az őrző figyeli',
+  logHere:'Log ide',disable:'Kikapcsol',restart:'Újraindítás',
+  confirmBulk:(n,en,t)=>`${n} eszközön: UDP log ${en?'ide ('+t+')':'kikapcsolása'}. Mehet?`,
+  failed:'Nem sikerült:\n',confirmReboot:id=>`${id} újraindítása?`,sizeCap:'A mai, még írt fájlok önmagukban túllépik a méretplafont.',
+  st:{here:'ide küld',elsewhere:'máshova küld',off:'kikapcsolva',error:'hiba',offline:'nem elérhető',unsupported:'Gen1 – nem támogatott'},
+  err:{'password required':'jelszó szükséges','wrong password':'hibás jelszó','query error: ':'lekérdezési hiba: ','error: ':'hiba: ',
+   'unknown device':'ismeretlen eszköz','Gen1 – not supported':'Gen1 – nem támogatott','cannot determine the HA IP address':'a HA IP-címe nem állapítható meg',
+   'no device selected':'nincs kiválasztott eszköz','not found':'nem található'}}
+};
+function haLang(){
+  try{const h=window.parent.document.querySelector('home-assistant');const l=h&&h.hass&&((h.hass.locale&&h.hass.locale.language)||h.hass.language);if(l)return l}catch(e){}
+  return navigator.language||'en';
+}
+const LANG=String(haLang()).toLowerCase().startsWith('hu')?'hu':'en';
+const T=I18N[LANG];
+document.documentElement.lang=LANG;
+// backend üzenetek fordítása (angolból) / translate backend messages
+const tErr=m=>{m=String(m??'');for(const[k,v]of Object.entries(T.err)){if(m===k)return v;if(k.endsWith(' ')&&m.startsWith(k))return v+m.slice(k.length)}return m};
+document.querySelectorAll('[data-t]').forEach(el=>el.textContent=T[el.dataset.t]);
+document.querySelectorAll('[data-tp]').forEach(el=>el.placeholder=T[el.dataset.tp]);
+
 const $=id=>document.getElementById(id);
-let devs=[],sel=null,selFile=null,timer=null;
+let devs=[],sel=null,selFile=null;
 const fmtB=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' kB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
-const ago=s=>{if(!s)return'még nem jött adat';s=Math.max(0,Math.round(s));return s<60?s+' mp-e':s<3600?Math.round(s/60)+' perce':s<86400?Math.round(s/3600)+' órája':Math.round(s/86400)+' napja'};
+const ago=s=>{if(!s)return T.noData;s=Math.max(0,Math.round(s));return s<60?T.sec(s):s<3600?T.min(Math.round(s/60)):s<86400?T.hour(Math.round(s/3600)):T.day(Math.round(s/86400))};
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dn=d=>d.alias||d.auto_name||d.name;
-async function post(u,body){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
-async function j(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);return r.json()}
+async function j(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(tErr((await r.json().catch(()=>({}))).error||r.status));return r.json()}
+async function post(u,body){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(tErr(d.error||r.status));return d}
 
+/* ---------------- Logok / Logs ---------------- */
 async function loadDevs(){
   try{
     const d=await j('api/devices');devs=d.devices;
     $('sDev').textContent=devs.length;
     $('sSize').textContent=fmtB(d.total_bytes)+' / '+fmtB(d.cap_bytes);
-    $('sRet').textContent=d.retention_days+' nap';
+    $('sRet').textContent=T.days(d.retention_days);
     $('sPort').textContent=d.udp_port;
-    $('sWarn').textContent=d.warning||'';
+    $('sWarn').textContent=d.warning==='size_cap_exceeded'?T.sizeCap:(d.warning||'');
     renderDevs(d.now);
     if(sel)renderFiles();
-  }catch(e){$('devs').innerHTML='<div class="empty">Hiba: '+esc(e.message)+'</div>'}
+  }catch(e){$('devs').innerHTML='<div class="empty">'+esc(T.error+e.message)+'</div>'}
 }
+let editing=false;
 function renderDevs(now){
-  const f=$('df').value.toLowerCase();
   if(editing)return; // szerkesztés közben ne rajzolja újra
+  const f=$('df').value.toLowerCase();
   const list=devs.filter(d=>!f||d.name.toLowerCase().includes(f)||d.ip.includes(f)||dn(d).toLowerCase().includes(f))
-    .sort((x,y)=>dn(x).localeCompare(dn(y),'hu'));
-  if(!list.length){$('devs').innerHTML='<div class="empty">'+(devs.length?'Nincs találat.':'Még nem érkezett log. Állítsd be a Shellyn a UDP célt.')+'</div>';return}
+    .sort((x,y)=>dn(x).localeCompare(dn(y),LANG));
+  if(!list.length){$('devs').innerHTML='<div class="empty">'+(devs.length?T.noMatch:T.noLogs)+'</div>';return}
   $('devs').innerHTML=list.map(d=>{
     const a=now-d.last,cls=!d.last?'':a<120?'ok':a<3600?'idle':'off';
-    return `<div class="dev${d.name===sel?' sel':''}" data-n="${esc(d.name)}"><span class="dot ${cls}"></span><span class="nm">${esc(dn(d))}</span><span class="sz">${fmtB(d.size)}<button class="ren" title="Átnevezés">✎</button></span><span class="sub">${dn(d)!==d.name?esc(d.name)+'<br>':''}${d.ip?esc(d.ip)+' · ':''}${ago(a)}${d.lines_today?' · ma '+d.lines_today+' sor':''}</span></div>`}).join('');
+    return `<div class="dev${d.name===sel?' sel':''}" data-n="${esc(d.name)}"><span class="dot ${cls}"></span><span class="nm">${esc(dn(d))}</span><span class="sz">${fmtB(d.size)}<button class="ren" title="${T.rename}">✎</button></span><span class="sub">${dn(d)!==d.name?esc(d.name)+'<br>':''}${d.ip?esc(d.ip)+' · ':''}${ago(a)}${d.lines_today?' · '+T.todayLines(d.lines_today):''}</span></div>`}).join('');
   document.querySelectorAll('.dev').forEach(el=>{
     el.onclick=()=>pick(el.dataset.n);
     el.querySelector('.ren').onclick=e=>{e.stopPropagation();rename(el)};
   });
 }
-let editing=false;
 function rename(el){
   const n=el.dataset.n,d=devs.find(x=>x.name===n),nm=el.querySelector('.nm');
   editing=true;
@@ -164,12 +214,8 @@ function rename(el){
   const finish=async save=>{
     if(done)return;done=true;editing=false;
     if(save&&inp.value.trim()!==(d.alias||'')){
-      try{
-        const r=await fetch('api/alias',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:n,name:inp.value})});
-        if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);
-        d.alias=(await r.json()).alias;
-        if(sel===n)$('cur').textContent=dn(d);
-      }catch(e){alert('Mentés sikertelen: '+e.message)}
+      try{d.alias=(await post('api/alias',{dev:n,name:inp.value})).alias;if(sel===n)$('cur').textContent=dn(d)}
+      catch(e){alert(T.saveFailed+e.message)}
     }
     renderDevs(Date.now()/1000);
   };
@@ -178,7 +224,7 @@ function rename(el){
 }
 function renderFiles(){
   const d=devs.find(x=>x.name===sel);if(!d){$('files').innerHTML='';return}
-  $('files').innerHTML=d.files.map(f=>`<span><a href="#" data-f="${f.name}" class="${(selFile||d.files[0]?.name)===f.name?'cur':''}" title="Megtekintés">${f.name.replace(/\.log(\.gz)?$/,'')}${f.name.endsWith('.gz')?' (gz)':''} · ${fmtB(f.size)}</a> <a href="download?dev=${encodeURIComponent(sel)}&file=${encodeURIComponent(f.name)}" title="Letöltés">⬇</a></span>`).join('');
+  $('files').innerHTML=d.files.map(f=>`<span><a href="#" data-f="${f.name}" class="${(selFile||d.files[0]?.name)===f.name?'cur':''}" title="${T.view}">${f.name.replace(/\.log(\.gz)?$/,'')}${f.name.endsWith('.gz')?' (gz)':''} · ${fmtB(f.size)}</a> <a href="download?dev=${encodeURIComponent(sel)}&file=${encodeURIComponent(f.name)}" title="${T.download}">⬇</a></span>`).join('');
   document.querySelectorAll('#files a[data-f]').forEach(a=>a.onclick=e=>{e.preventDefault();selFile=a.dataset.f===d.files[0]?.name?null:a.dataset.f;$('follow').checked=!selFile;renderFiles();loadTail(true)});
 }
 function pick(n){sel=n;selFile=null;const d=devs.find(x=>x.name===n);$('cur').textContent=d?dn(d):n;$('cur').title=n;$('zip').disabled=false;$('follow').checked=true;renderDevs(Date.now()/1000);renderFiles();loadTail(true)}
@@ -189,20 +235,17 @@ async function loadTail(jump){
     let u=`api/tail?dev=${encodeURIComponent(sel)}&n=${$('n').value}&q=${encodeURIComponent($('q').value)}`;
     if(selFile)u+='&file='+encodeURIComponent(selFile);
     const d=await j(u);
-    out.innerHTML=d.lines.length?d.lines.map(l=>{const e=esc(l);return /error|fail|crash|panic|exception/i.test(l)?`<span class="e">${e}</span>`:/warn/i.test(l)?`<span class="w">${e}</span>`:e}).join('\n'):'<span class="empty">Nincs megjeleníthető sor.</span>';
+    out.innerHTML=d.lines.length?d.lines.map(l=>{const e=esc(l);return /error|fail|crash|panic|exception/i.test(l)?`<span class="e">${e}</span>`:/warn/i.test(l)?`<span class="w">${e}</span>`:e}).join('\n'):`<span class="empty">${T.noLines}</span>`;
     if(jump||atBottom)out.scrollTop=out.scrollHeight;
-  }catch(e){out.textContent='Hiba: '+e.message}
+  }catch(e){out.textContent=T.error+e.message}
 }
 $('zip').onclick=()=>{if(sel)location.href='download_all?dev='+encodeURIComponent(sel)};
 $('df').oninput=()=>renderDevs(Date.now()/1000);
 let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>loadTail(true),300)};
 $('n').onchange=()=>loadTail(true);
-loadDevs();setInterval(loadDevs,5000);
-setInterval(()=>{if($('follow').checked&&!selFile&&view==='logs')loadTail(false)},2000);
 
-/* ---------------- Eszközök fül ---------------- */
+/* ---------------- Eszközök / Devices ---------------- */
 let view='logs',sh=null,shTimer=null,checked=new Set(),busy=false;
-const ST={here:'ide küld',elsewhere:'máshova küld',off:'kikapcsolva',error:'hiba',offline:'nem elérhető',unsupported:'Gen1 – nem támogatott'};
 function show(v){
   view=v;$('tLogs').classList.toggle('on',v==='logs');$('tShelly').classList.toggle('on',v==='shelly');
   $('viewLogs').classList.toggle('hidden',v!=='logs');$('viewShelly').classList.toggle('hidden',v!=='shelly');
@@ -211,37 +254,37 @@ function show(v){
 }
 $('tLogs').onclick=()=>show('logs');$('tShelly').onclick=()=>show('shelly');
 async function loadSh(){
-  try{sh=await j('api/shelly');renderSh()}catch(e){$('sh').innerHTML=`<tr><td colspan="6" class="empty">Hiba: ${esc(e.message)}</td></tr>`}
+  try{sh=await j('api/shelly');renderSh()}catch(e){$('sh').innerHTML=`<tr><td colspan="6" class="empty">${esc(T.error+e.message)}</td></tr>`}
 }
 const usable=d=>d.gen>=2&&d.status!=='offline';
 function renderSh(){
   if(!sh)return;
-  $('iTarget').textContent=sh.target||'ismeretlen';
+  $('iTarget').textContent=sh.target||T.unknown;
   $('iNet').textContent=sh.subnets.join(', ');
-  $('iLast').textContent=sh.scanning?'folyamatban…':sh.last_scan?ago(Date.now()/1000-sh.last_scan):'még nem volt';
-  $('iGuard').textContent=sh.guard?`be (${sh.guard_minutes} percenként)`:'ki';
+  $('iLast').textContent=sh.scanning?T.inProgress:sh.last_scan?ago(Date.now()/1000-sh.last_scan):T.never;
+  $('iGuard').textContent=sh.guard?T.guardOn(sh.guard_minutes):T.guardOff;
   $('scan').disabled=sh.scanning;$('prog').classList.toggle('hidden',!sh.scanning);
   if(sh.scanning&&sh.progress[1])$('prog').firstChild.style.width=(100*sh.progress[0]/sh.progress[1])+'%';
   const ids=new Set(sh.devices.map(d=>d.id));[...checked].forEach(i=>{if(!ids.has(i))checked.delete(i)});
   $('allOn').disabled=$('allOff').disabled=busy||!checked.size;
-  $('allOn').textContent=`Kijelöltek (${checked.size}): log ide`;$('allOff').textContent=`Kijelöltek (${checked.size}): log ki`;
+  $('allOn').textContent=T.selOn(checked.size);$('allOff').textContent=T.selOff(checked.size);
   const sel_=sh.devices.filter(usable);$('chkAll').checked=sel_.length>0&&sel_.every(d=>checked.has(d.id));
-  if(!sh.devices.length){$('sh').innerHTML=`<tr><td colspan="6" class="empty">${sh.scanning?'Keresés folyamatban…':'Nincs találat. Indíts keresést.'}${sh.last_error?'<br>'+esc(sh.last_error):''}</td></tr>`;return}
+  if(!sh.devices.length){$('sh').innerHTML=`<tr><td colspan="6" class="empty">${sh.scanning?T.scanning:T.noDevices}${sh.last_error?'<br>'+esc(sh.last_error):''}</td></tr>`;return}
   const logNames=Object.fromEntries(devs.map(x=>[x.name,x]));
   $('sh').innerHTML=sh.devices.map(d=>{
     const ld=logNames[d.id],name=(ld&&ld.alias)||d.name||d.id;
-    const det=d.status==='elsewhere'?`<div class="id">${esc(d.udp_addr)}</div>`:d.status==='error'?`<div class="id">${esc(d.error)}</div>`:'';
+    const det=d.status==='elsewhere'?`<div class="id">${esc(d.udp_addr)}</div>`:d.status==='error'?`<div class="id">${esc(tErr(d.error))}</div>`:'';
     const can=usable(d)&&!busy;
     return `<tr>
       <td>${usable(d)?`<input type="checkbox" data-c="${esc(d.id)}" ${checked.has(d.id)?'checked':''}>`:''}</td>
       <td><b>${esc(name)}</b><div class="id">${esc(d.id)}</div></td>
       <td>${esc(d.model)}<div class="id">Gen${d.gen}${d.fw?' · '+esc(d.fw):''}${d.auth?' · 🔒':''}</div></td>
       <td><a href="http://${esc(d.ip)}/" target="_blank" rel="noopener">${esc(d.ip)}</a></td>
-      <td><span class="badge b-${d.status}">${ST[d.status]||d.status}</span>${d.managed&&d.status==='here'?' <span class="id" title="Az őrző figyeli">🛡</span>':''}${det}${d.restart_required?'<div class="id" style="color:var(--warn)">újraindítás szükséges</div>':''}</td>
+      <td><span class="badge b-${d.status}">${T.st[d.status]||d.status}</span>${d.managed&&d.status==='here'?` <span class="id" title="${T.guardTip}">🛡</span>`:''}${det}${d.restart_required?`<div class="id" style="color:var(--warn)">${T.restartReq}</div>`:''}</td>
       <td><div class="act">${d.gen>=2?`
-        ${d.status!=='here'?`<button data-on="${esc(d.id)}" ${can?'':'disabled'}>Log ide</button>`:''}
-        ${d.status==='here'||d.status==='elsewhere'?`<button data-off="${esc(d.id)}" ${can?'':'disabled'}>Kikapcsol</button>`:''}
-        ${d.restart_required?`<button data-rb="${esc(d.id)}" ${can?'':'disabled'}>Újraindítás</button>`:''}`:''}
+        ${d.status!=='here'?`<button data-on="${esc(d.id)}" ${can?'':'disabled'}>${T.logHere}</button>`:''}
+        ${d.status==='here'||d.status==='elsewhere'?`<button data-off="${esc(d.id)}" ${can?'':'disabled'}>${T.disable}</button>`:''}
+        ${d.restart_required?`<button data-rb="${esc(d.id)}" ${can?'':'disabled'}>${T.restart}</button>`:''}`:''}
       </div></td></tr>`}).join('');
   document.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{c.checked?checked.add(c.dataset.c):checked.delete(c.dataset.c);renderSh()});
   document.querySelectorAll('[data-on]').forEach(b=>b.onclick=()=>setUdp([b.dataset.on],true));
@@ -249,25 +292,28 @@ function renderSh(){
   document.querySelectorAll('[data-rb]').forEach(b=>b.onclick=()=>reboot(b.dataset.rb));
 }
 async function setUdp(ids,enable){
-  if(ids.length>1&&!confirm(`${ids.length} eszközön: UDP log ${enable?'ide ('+sh.target+')':'kikapcsolása'}. Mehet?`))return;
+  if(ids.length>1&&!confirm(T.confirmBulk(ids.length,enable,sh.target)))return;
   busy=true;renderSh();
   try{
     const r=await post('api/shelly/udp',{ids,enable});
     const bad=Object.entries(r.results).filter(([,v])=>v!=='ok');
-    if(bad.length)alert('Nem sikerült:\n'+bad.map(([k,v])=>k+': '+v).join('\n'));
+    if(bad.length)alert(T.failed+bad.map(([k,v])=>k+': '+tErr(v)).join('\n'));
     if(enable)ids.forEach(i=>checked.delete(i));
-  }catch(e){alert('Hiba: '+e.message)}
+  }catch(e){alert(T.error+e.message)}
   busy=false;await loadSh();
 }
 async function reboot(id){
-  if(!confirm(id+' újraindítása?'))return;
-  try{await post('api/shelly/reboot',{id})}catch(e){alert('Hiba: '+e.message)}
+  if(!confirm(T.confirmReboot(id)))return;
+  try{await post('api/shelly/reboot',{id})}catch(e){alert(T.error+e.message)}
   loadSh();
 }
-$('scan').onclick=async()=>{try{await post('api/shelly/scan');setTimeout(loadSh,300)}catch(e){alert('Hiba: '+e.message)}};
+$('scan').onclick=async()=>{try{await post('api/shelly/scan');setTimeout(loadSh,300)}catch(e){alert(T.error+e.message)}};
 $('chkAll').onchange=()=>{const all=sh?sh.devices.filter(usable):[];if($('chkAll').checked)all.forEach(d=>checked.add(d.id));else checked.clear();renderSh()};
 $('allOn').onclick=()=>setUdp([...checked],true);
 $('allOff').onclick=()=>setUdp([...checked],false);
+
+loadDevs();setInterval(loadDevs,5000);
+setInterval(()=>{if($('follow').checked&&!selFile&&view==='logs')loadTail(false)},2000);
 try{if(localStorage.getItem('view')==='shelly')show('shelly')}catch(e){}
 </script>
 </body>

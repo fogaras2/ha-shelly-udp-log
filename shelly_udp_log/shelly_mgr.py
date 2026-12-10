@@ -92,13 +92,13 @@ def http_json(ip, path, body=None, password="", timeout=RPC_TIMEOUT):
         if e.code != 401:
             raise
         if not password:
-            raise AuthError("jelszó szükséges") from None
+            raise AuthError("password required") from None
         auth = _digest_header(e.headers.get("WWW-Authenticate", ""), method, path, password)
         try:
             return call(auth)
         except urllib.error.HTTPError as e2:
             if e2.code == 401:
-                raise AuthError("hibás jelszó") from None
+                raise AuthError("wrong password") from None
             raise
 
 
@@ -122,7 +122,7 @@ class ShellyManager:
         except FileNotFoundError:
             pass
         except Exception as e:  # noqa: BLE001
-            self.log(f"{STATE_FILE} nem olvasható: {e}")
+            self.log(f"cannot read {STATE_FILE}: {e}")
 
     def _save(self):
         tmp = STATE_FILE + ".tmp"
@@ -197,7 +197,7 @@ class ShellyManager:
         except AuthError as e:
             dev["error"] = str(e)
         except Exception as e:  # noqa: BLE001
-            dev["error"] = f"lekérdezési hiba: {e}"
+            dev["error"] = f"query error: {e}"
 
     def scan(self):
         with self.lock:
@@ -238,10 +238,10 @@ class ShellyManager:
                 self.last_scan = time.time()
                 self._save()
             g2 = sum(1 for d in found.values() if d["gen"] >= 2)
-            self.log(f"Shelly keresés kész: {len(found)} eszköz ({g2} Gen2+), {len(hosts)} cím")
+            self.log(f"Shelly scan done: {len(found)} devices ({g2} Gen2+), {len(hosts)} addresses")
         except Exception as e:  # noqa: BLE001
             self.last_error = str(e)
-            self.log(f"Shelly keresés hiba: {e}")
+            self.log(f"Shelly scan error: {e}")
         finally:
             self.scanning = False
 
@@ -250,12 +250,12 @@ class ShellyManager:
         with self.lock:
             d = dict(self.devices.get(did) or {})
         if not d:
-            return did, "ismeretlen eszköz"
+            return did, "unknown device"
         if d.get("gen", 1) < 2:
-            return did, "Gen1 – nem támogatott"
+            return did, "Gen1 – not supported"
         target = self.target() if enable else None
         if enable and not target:
-            return did, "a HA IP-címe nem állapítható meg"
+            return did, "cannot determine the HA IP address"
         try:
             res = http_json(d["ip"], "/rpc/Sys.SetConfig", {"config": {"debug": {"udp": {"addr": target}}}},
                             password=self.get_opts().get("shelly_password", ""))
@@ -270,7 +270,7 @@ class ShellyManager:
         except AuthError as e:
             err = str(e)
         except Exception as e:  # noqa: BLE001
-            err = f"hiba: {e}"
+            err = f"error: {e}"
         with self.lock:
             self.devices[did]["error"] = err
         return did, err
@@ -281,19 +281,19 @@ class ShellyManager:
         with self.lock:
             self._save()
         ok = sum(1 for v in results.values() if v == "ok")
-        self.log(f"UDP cél {'beállítva' if enable else 'kikapcsolva'}: {ok}/{len(ids)} eszközön")
+        self.log(f"UDP target {'set' if enable else 'cleared'}: {ok}/{len(ids)} devices")
         return results
 
     def reboot(self, did):
         with self.lock:
             d = dict(self.devices.get(did) or {})
         if not d:
-            raise ValueError("ismeretlen eszköz")
+            raise ValueError("unknown device")
         http_json(d["ip"], "/rpc/Shelly.Reboot", {}, password=self.get_opts().get("shelly_password", ""))
         with self.lock:
             self.devices[did]["restart_required"] = False
             self._save()
-        self.log(f"újraindítás: {did}")
+        self.log(f"reboot: {did}")
 
     def guard_once(self):
         """Az app által bekapcsolt eszközöknél visszaállítja az elveszett UDP célt."""
@@ -321,7 +321,7 @@ class ShellyManager:
         with self.lock:
             self._save()
         if fixed:
-            self.log(f"őrző: UDP cél visszaállítva: {', '.join(fixed)}")
+            self.log(f"guard: UDP target restored on {', '.join(fixed)}")
 
     # ------------------------------------------------------------ lekérdezés
     def names(self):
@@ -350,7 +350,7 @@ class ShellyManager:
         try:
             subnets = [str(n) for n in self.subnets()]
         except Exception as e:  # noqa: BLE001
-            subnets = [f"hiba: {e}"]
+            subnets = [f"error: {e}"]
         opts = self.get_opts()
         return {
             "devices": sorted(devs, key=lambda x: tuple(int(p) for p in x["ip"].split("."))),

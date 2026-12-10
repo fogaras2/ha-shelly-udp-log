@@ -65,11 +65,11 @@ def _env(name):
 def setup_timezone():
     """A HA időzónájának beállítása: TZ változó, ennek hiányában a Supervisor API."""
     tz = _env("TZ")
-    src = "TZ változó"
+    src = "TZ variable"
     if not tz or tz == "UTC":
         token = _env("SUPERVISOR_TOKEN")
         if not token:
-            src = "nincs TZ és nincs SUPERVISOR_TOKEN"
+            src = "no TZ and no SUPERVISOR_TOKEN"
         else:
             try:
                 import urllib.request
@@ -86,12 +86,12 @@ def setup_timezone():
                         tz, src = found, url
                         break
             except Exception as e:  # noqa: BLE001
-                src = f"lekérési hiba: {e}"
+                src = f"lookup error: {e}"
     if tz and os.path.exists(f"/usr/share/zoneinfo/{tz}"):
         os.environ["TZ"] = tz
         time.tzset()
     elif tz:
-        src += f" (de /usr/share/zoneinfo/{tz} nem létezik)"
+        src += f" (but /usr/share/zoneinfo/{tz} does not exist)"
         tz = ""
     return tz or "UTC", src
 
@@ -103,7 +103,7 @@ def load_opts():
         with open(OPTS_FILE, encoding="utf-8") as f:
             opts.update(json.load(f))
     except Exception as e:  # noqa: BLE001
-        log(f"options.json nem olvasható ({e}), alapértékek használva")
+        log(f"cannot read options.json ({e}), using defaults")
     opts["udp_port"] = int(opts["udp_port"])
     opts["retention_days"] = int(opts["retention_days"])
     opts["max_total_gb"] = float(opts["max_total_gb"])
@@ -168,7 +168,7 @@ class Store:
                 try:
                     fh.flush()
                 except Exception as e:  # noqa: BLE001
-                    log(f"flush hiba ({dev}): {e}")
+                    log(f"flush error ({dev}): {e}")
                 if now - self.devices.get(dev, {}).get("last", 0) > IDLE_CLOSE:
                     fh.close()
                     del self.files[dev]
@@ -203,7 +203,7 @@ class Aliases:
         except FileNotFoundError:
             self.data = {}
         except Exception as e:  # noqa: BLE001
-            log(f"aliases.json nem olvasható ({e})")
+            log(f"cannot read aliases.json ({e})")
 
     def get_all(self):
         with self.lock:
@@ -275,7 +275,7 @@ def housekeeping():
                 st = os.stat(p)
                 entries.append((date, st.st_mtime, st.st_size, p))
             except Exception as e:  # noqa: BLE001
-                log(f"karbantartási hiba ({p}): {e}")
+                log(f"housekeeping error ({p}): {e}")
         try:
             if not os.listdir(d):
                 os.rmdir(d)
@@ -296,13 +296,13 @@ def housekeeping():
                 total -= size
                 removed += 1
             except OSError as e:
-                log(f"törlési hiba ({p}): {e}")
+                log(f"delete error ({p}): {e}")
         if total > cap:
-            warning = "A mai, még írt fájlok önmagukban túllépik a méretplafont."
-            log("FIGYELEM: " + warning)
+            warning = "size_cap_exceeded"
+            log("WARNING: today's open files alone exceed the size cap")
     STATUS.update(total_bytes=total, last_housekeep=time.time(), warning=warning)
     if removed or compressed:
-        log(f"karbantartás: {compressed} tömörítve, {removed} törölve, összesen {total / 1024 ** 2:.1f} MB")
+        log(f"housekeeping: {compressed} compressed, {removed} deleted, total {total / 1024 ** 2:.1f} MB")
 
 
 def bg_loop():
@@ -315,7 +315,7 @@ def bg_loop():
             try:
                 housekeeping()
             except Exception as e:  # noqa: BLE001
-                log(f"karbantartás sikertelen: {e}")
+                log(f"housekeeping failed: {e}")
 
 
 def guard_loop():
@@ -325,7 +325,7 @@ def guard_loop():
             try:
                 MGR.guard_once()
             except Exception as e:  # noqa: BLE001
-                log(f"őrző hiba: {e}")
+                log(f"guard error: {e}")
         time.sleep(OPTS["guard_minutes"] * 60)
 
 
@@ -337,13 +337,13 @@ def udp_loop(port):
     except OSError:
         pass
     s.bind(("0.0.0.0", port))
-    log(f"UDP fogadás: 0.0.0.0:{port}")
+    log(f"listening for UDP on 0.0.0.0:{port}")
     while True:
         try:
             data, addr = s.recvfrom(65535)
             STORE.write(addr[0], data)
         except Exception as e:  # noqa: BLE001
-            log(f"UDP hiba: {e}")
+            log(f"UDP error: {e}")
 
 
 # ---------------------------------------------------------------- web ---
@@ -362,6 +362,7 @@ def dev_files(dev):
 
 
 def list_devices():
+    STORE.flush()  # a méretek legyenek naprakészek
     live, rx = STORE.snapshot()
     aliases = ALIASES.get_all()
     auto = MGR.names() if MGR else {}
@@ -450,7 +451,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         if self.client_address[0] != INGRESS_IP:
-            self._send(403, {"error": "csak HA ingressen keresztül"})
+            self._send(403, {"error": "ingress only"})
             return
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
@@ -466,27 +467,27 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, MGR.snapshot())
             elif path == "/api/tail":
                 if not DEV_RE.match(dev):
-                    raise ValueError("hibás eszköznév")
+                    raise ValueError("invalid device name")
                 n = max(10, min(int((q.get("n") or ["300"])[0]), 5000))
                 fname = (q.get("file") or [""])[0] or None
                 if fname and not FILE_RE.match(fname):
-                    raise ValueError("hibás fájlnév")
+                    raise ValueError("invalid file name")
                 self._send(200, read_tail(dev, n, (q.get("q") or [""])[0], fname))
             elif path == "/download":
                 self._download(dev, (q.get("file") or [""])[0])
             elif path == "/download_all":
                 self._download_all(dev)
             else:
-                self._send(404, {"error": "nincs ilyen"})
+                self._send(404, {"error": "not found"})
         except ValueError as e:
             self._send(400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
-            log(f"web hiba: {e}")
+            log(f"web error: {e}")
             self._send(500, {"error": str(e)})
 
     def do_POST(self):  # noqa: N802
         if self.client_address[0] != INGRESS_IP:
-            self._send(403, {"error": "csak HA ingressen keresztül"})
+            self._send(403, {"error": "ingress only"})
             return
         path = urllib.parse.urlparse(self.path).path.rstrip("/")
         try:
@@ -497,35 +498,35 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/shelly/udp":
                 ids = [str(i) for i in body.get("ids") or [] if DEV_RE.match(str(i))]
                 if not ids:
-                    raise ValueError("nincs kiválasztott eszköz")
+                    raise ValueError("no device selected")
                 self._send(200, {"results": MGR.set_udp(ids, bool(body.get("enable")))})
             elif path == "/api/shelly/reboot":
                 did = str(body.get("id", ""))
                 if not DEV_RE.match(did):
-                    raise ValueError("hibás eszköz")
+                    raise ValueError("invalid device")
                 MGR.reboot(did)
                 self._send(200, {"ok": True})
             elif path == "/api/alias":
                 dev = str(body.get("dev", ""))
                 if not DEV_RE.match(dev):
-                    raise ValueError("hibás eszköznév")
+                    raise ValueError("invalid device name")
                 name = ALIASES.set(dev, str(body.get("name", "")))
-                log(f"név: {dev} -> {name or '(törölve)'}")
+                log(f"name: {dev} -> {name or '(cleared)'}")
                 self._send(200, {"dev": dev, "alias": name})
             else:
-                self._send(404, {"error": "nincs ilyen"})
+                self._send(404, {"error": "not found"})
         except ValueError as e:
             self._send(400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
-            log(f"web hiba: {e}")
+            log(f"web error: {e}")
             self._send(500, {"error": str(e)})
 
     def _download(self, dev, fname):
         if not DEV_RE.match(dev) or not FILE_RE.match(fname):
-            raise ValueError("hibás paraméter")
+            raise ValueError("invalid parameter")
         p = os.path.join(LOG_ROOT, dev, fname)
         if not os.path.isfile(p):
-            self._send(404, {"error": "nincs ilyen fájl"})
+            self._send(404, {"error": "file not found"})
             return
         STORE.flush_dev(dev)
         with open(p, "rb") as f:
@@ -535,10 +536,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _download_all(self, dev):
         if not DEV_RE.match(dev):
-            raise ValueError("hibás eszköznév")
+            raise ValueError("invalid device name")
         files = dev_files(dev)
         if not files:
-            self._send(404, {"error": "nincs fájl"})
+            self._send(404, {"error": "no files"})
             return
         STORE.flush_dev(dev)
         with tempfile.TemporaryFile() as tmp:
@@ -564,10 +565,10 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     tz, tz_src = setup_timezone()
     OPTS.update(load_opts())
-    log(f"időzóna: {tz} ({tz_src})")
+    log(f"timezone: {tz} ({tz_src})")
 
     def _stop(signum, _frame):
-        log("leállítás…")
+        log("stopping…")
         with STORE.lock:
             for _day, fh in STORE.files.values():
                 try:
@@ -582,16 +583,16 @@ def main():
     ALIASES.load()
     global MGR
     MGR = ShellyManager(log, lambda: OPTS)
-    log(f"UDP cél a Shellyknek: {MGR.target() or 'ismeretlen'}")
+    log(f"UDP target for Shellys: {MGR.target() or 'unknown'}")
     MGR.scan()
     threading.Thread(target=guard_loop, daemon=True).start()
-    log(f"indul – port {OPTS['udp_port']}, megőrzés {OPTS['retention_days']} nap, plafon {OPTS['max_total_gb']} GB")
+    log(f"starting – port {OPTS['udp_port']}, retention {OPTS['retention_days']} days, cap {OPTS['max_total_gb']} GB")
     housekeeping()
     threading.Thread(target=udp_loop, args=(OPTS["udp_port"],), daemon=True).start()
     threading.Thread(target=bg_loop, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", HTTP_PORT), Handler)
     srv.daemon_threads = True
-    log(f"webes nézet (ingress) a {HTTP_PORT}-es porton")
+    log(f"web view (ingress) on port {HTTP_PORT}")
     srv.serve_forever()
 
 
