@@ -54,6 +54,22 @@ def default_iface():
         s.close()
 
 
+def local_ips():
+    """A gép összes saját IPv4 címe (több interfész esetén is)."""
+    ips = set()
+    try:
+        with open("/proc/net/fib_trie", encoding="ascii") as f:
+            lines = f.read().splitlines()
+        for i, line in enumerate(lines):
+            if "/32 host LOCAL" in line and i > 0:
+                ip = lines[i - 1].strip().split()[-1]
+                if not ip.startswith("127."):
+                    ips.add(ip)
+    except OSError:
+        pass
+    return ips
+
+
 def _digest_header(challenge, method, uri, password):
     params = {k: (v1 or v2) for k, v1, v2 in re.findall(r'(\w+)=(?:"([^"]*)"|([^,\s]*))', challenge)}
     realm, nonce = params.get("realm", ""), params.get("nonce", "")
@@ -330,6 +346,8 @@ class ShellyManager:
 
     def snapshot(self):
         target = self.target()
+        port = self.get_opts()["udp_port"]
+        here = {target} | {f"{ip}:{port}" for ip in local_ips()}
         with self.lock:
             devs = []
             for d in self.devices.values():
@@ -340,7 +358,7 @@ class ShellyManager:
                     d["status"] = "offline"
                 elif d.get("error"):
                     d["status"] = "error"
-                elif d.get("udp_addr") == target:
+                elif d.get("udp_addr") in here:
                     d["status"] = "here"
                 elif d.get("udp_addr"):
                     d["status"] = "elsewhere"

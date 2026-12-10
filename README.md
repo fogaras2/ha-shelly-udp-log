@@ -57,6 +57,7 @@ You can also set it manually on a device: *Settings → Debug → UDP logs → D
 - **Tested on a Raspberry Pi** running Home Assistant OS from an SSD, with Shelly 1PM Mini Gen3/Gen4, 1PM Gen4, 1 Mini Gen3 and i4 Gen3.
 - **Network load is negligible:** a chatty device sends about 1 kbit/s, so even 100 devices stay around 100 kbit/s.
 - UDP is fire-and-forget: on a weak Wi-Fi link a few lines can be lost.
+- **Running the UniFi Network Application add-on?** It also listens on UDP port 5514 (remote syslog). Set `udp_port` to another port, e.g. `5515` – the panel uses the configured port automatically when you enable logging on a device.
 - **Gen1 devices are not supported** – they have no UDP debug log.
 - The web interface follows your Home Assistant language: **Hungarian** for Hungarian, **English** for every other language.
 

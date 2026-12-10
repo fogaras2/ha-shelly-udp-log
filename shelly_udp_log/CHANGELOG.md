@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+- If the UDP port is already in use (e.g. by the UniFi Network Application), the add-on keeps retrying and shows a clear warning in the panel instead of silently not receiving logs
+- Devices sending to any of the host's own IP addresses are shown as "sending here"
+
 ## 1.2.0
 - Web interface in English and Hungarian, following the Home Assistant user's language
 - Add-on log messages in English

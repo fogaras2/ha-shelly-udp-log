@@ -1,5 +1,5 @@
 name: Shelly UDP log
-version: "1.2.0"
+version: "1.2.1"
 slug: shelly_udp_log
 description: Continuous debug log collector for Shelly Gen2+ devices – per-device daily files, rotation, live web view and device discovery
 url: "https://github.com/fogaras2/ha-shelly-udp-log"

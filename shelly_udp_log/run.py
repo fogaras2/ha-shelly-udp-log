@@ -227,7 +227,7 @@ STORE = Store()
 ALIASES = Aliases(ALIAS_FILE)
 OPTS = {}
 MGR = None  # ShellyManager, main() hozza létre
-STATUS = {"total_bytes": 0, "last_housekeep": 0.0, "warning": ""}
+STATUS = {"total_bytes": 0, "last_housekeep": 0.0, "warning": "", "udp_error": ""}
 
 
 def gzip_file(path):
@@ -336,7 +336,19 @@ def udp_loop(port):
         s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
     except OSError:
         pass
-    s.bind(("0.0.0.0", port))
+    warned = False
+    while True:
+        try:
+            s.bind(("0.0.0.0", port))
+            break
+        except OSError as e:
+            STATUS["udp_error"] = f"port {port}: {e.strerror or e}"
+            if not warned:
+                log(f"ERROR: cannot listen on UDP port {port} ({e.strerror or e}) – is another add-on or "
+                    f"program using it? Retrying every 10 s…")
+                warned = True
+            time.sleep(10)
+    STATUS["udp_error"] = ""
     log(f"listening for UDP on 0.0.0.0:{port}")
     while True:
         try:
@@ -396,6 +408,7 @@ def list_devices():
         "retention_days": OPTS["retention_days"],
         "udp_port": OPTS["udp_port"],
         "warning": STATUS["warning"],
+        "udp_error": STATUS["udp_error"],
         "now": time.time(),
     }
 

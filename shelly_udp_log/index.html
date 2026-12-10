@@ -134,6 +134,7 @@ const I18N={
   logHere:'Log here',disable:'Disable',restart:'Restart',
   confirmBulk:(n,en,t)=>`${n} devices: ${en?'send UDP log here ('+t+')':'disable UDP log'}. Continue?`,
   failed:'Failed:\n',confirmReboot:id=>`Restart ${id}?`,sizeCap:"Today's open files alone exceed the size cap.",
+  udpErr:e=>`⚠ Cannot receive logs (${e}). Another add-on (e.g. UniFi) uses this port – change udp_port in the configuration.`,
   st:{here:'sending here',elsewhere:'sending elsewhere',off:'disabled',error:'error',offline:'unreachable',unsupported:'Gen1 – not supported'},
   err:{}},
  hu:{tabLogs:'Logok',tabDevices:'Eszközök',stDevices:'Eszközök',stStorage:'Tárhely',stRetention:'Megőrzés',
@@ -150,6 +151,7 @@ const I18N={
   logHere:'Log ide',disable:'Kikapcsol',restart:'Újraindítás',
   confirmBulk:(n,en,t)=>`${n} eszközön: UDP log ${en?'ide ('+t+')':'kikapcsolása'}. Mehet?`,
   failed:'Nem sikerült:\n',confirmReboot:id=>`${id} újraindítása?`,sizeCap:'A mai, még írt fájlok önmagukban túllépik a méretplafont.',
+  udpErr:e=>`⚠ Nem tud logot fogadni (${e}). Egy másik app (pl. UniFi) használja ezt a portot – állítsd át az udp_port beállítást.`,
   st:{here:'ide küld',elsewhere:'máshova küld',off:'kikapcsolva',error:'hiba',offline:'nem elérhető',unsupported:'Gen1 – nem támogatott'},
   err:{'password required':'jelszó szükséges','wrong password':'hibás jelszó','query error: ':'lekérdezési hiba: ','error: ':'hiba: ',
    'unknown device':'ismeretlen eszköz','Gen1 – not supported':'Gen1 – nem támogatott','cannot determine the HA IP address':'a HA IP-címe nem állapítható meg',
@@ -184,7 +186,8 @@ async function loadDevs(){
     $('sSize').textContent=fmtB(d.total_bytes)+' / '+fmtB(d.cap_bytes);
     $('sRet').textContent=T.days(d.retention_days);
     $('sPort').textContent=d.udp_port;
-    $('sWarn').textContent=d.warning==='size_cap_exceeded'?T.sizeCap:(d.warning||'');
+    $('sWarn').textContent=d.udp_error?T.udpErr(d.udp_error):d.warning==='size_cap_exceeded'?T.sizeCap:(d.warning||'');
+    $('sWarn').style.color=d.udp_error?'var(--bad)':'';
     renderDevs(d.now);
     if(sel)renderFiles();
   }catch(e){$('devs').innerHTML='<div class="empty">'+esc(T.error+e.message)+'</div>'}
